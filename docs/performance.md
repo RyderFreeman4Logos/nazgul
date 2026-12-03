@@ -110,24 +110,19 @@ incompatible with v3.x due to the changed hash inputs.
 
 ## curve25519-dalek Backend Selection
 
-Nazgul depends on `curve25519-dalek` 4.x. On x86_64, dalek compiles both
-`simd` (AVX2/AVX512) and `serial` backends, then dispatches at **runtime**
-based on detected CPU features. On other architectures, only `serial` is used.
+Nazgul 5 uses `curve25519-dalek` 5.1. The generic x86_64 build includes AVX2
+and serial code and checks CPU support at runtime. Dalek also builds AVX-512
+code when the compiler target enables AVX512IFMA and AVX512VL on supported Rust
+versions, or when explicitly configured for that backend. It still checks
+CPU support before selecting it.
 
-| Target | Backend | Notes |
-|--------|---------|-------|
-| x86_64 (64-bit) | `simd` with runtime dispatch | AVX2/AVX512 used if CPU supports it; falls back to `serial` |
-| i686 / x86 (32-bit) | `serial` | SIMD backend requires 64-bit target |
-| aarch64 | `serial` | No NEON backend for dalek field ops in 4.x |
-| wasm32 | `serial` (default) | Fiat (formally verified) backend available via explicit `RUSTFLAGS='--cfg curve25519_dalek_backend="fiat"'` override |
+| Target | Default backend |
+|--------|-----------------|
+| x86_64 with 64-bit limbs | AVX2 when available, with serial fallback |
+| i686, aarch64, wasm32 | Serial |
 
-The `simd` (AVX2) backend provides ~30-40% speedup for scalar multiplication
-over the `serial` backend. Verify which backend is active:
-
-```bash
-# Build with verbose output to see backend selection
-cargo build --release -vv 2>&1 | grep 'curve25519.*backend'
-```
+The selected backend and compiler flags affect timings. Compare builds on the
+deployment CPU before using a speedup estimate. [Dalek 5.1 backend configuration](https://docs.rs/curve25519-dalek/5.1.0/curve25519_dalek/#backends)
 
 ## `optimized-msm` Feature
 

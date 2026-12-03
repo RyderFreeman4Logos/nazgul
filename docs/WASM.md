@@ -6,13 +6,23 @@ feature selection, and size optimization.
 
 ## Quick Start
 
-```bash
-# Using the cargo alias (recommended)
-cargo wasm-check
+From the checkout root, compile-check the bindings with `just check-wasm`.
+To reproduce the checked-in browser package, use Rust 1.100.1 with the
+`wasm32-unknown-unknown` target and wasm-pack 0.14.0. This build used
+wasm-bindgen 0.2.114 from `Cargo.lock` and wasm-opt 117.
 
-# Using wasm-pack for a production .wasm + JS glue
-wasm-pack build --target web -- --features wasm
+```bash
+scripts/build-web-package.sh target/web-package
+for file in nazgul.js nazgul.d.ts nazgul_bg.wasm nazgul_bg.wasm.d.ts; do
+    cmp "pkg/$file" "target/web-package/$file" || exit 1
+done
+node --experimental-default-type=module tests/wasm_package.mjs
 ```
+
+The build script uses the locked release profile and remaps local source paths.
+When changing the browser package, update the four files together and run the
+Node.js 22+ smoke test against `pkg/nazgul.js`. In browsers, import that module
+and call its default initializer; it fetches the adjacent `nazgul_bg.wasm`.
 
 ## Feature Selection
 
@@ -28,7 +38,7 @@ activates `wasm-bindgen` bindings, `std`, and `rand`.
 
 ### WASM-Specific Behaviour
 
-When the `wasm` feature is active **or** the target is `wasm32-*`:
+For browser builds:
 
 - The `pow` module (proof-of-work / timing model) is excluded — it depends
   on `cpu-time` which requires OS threading APIs.
@@ -87,9 +97,9 @@ If you prefer speed over size, use `opt-level = 3` instead of `"z"`.
    Note: `wee_alloc` is unmaintained as of 2023. Consider `dlmalloc` or
    `lol_alloc` as alternatives if you need a minimal allocator.
 
-6. **Avoid pulling in unnecessary features** — only enable `wasm`, not
-   `default`. The `default` feature includes `cpu-time` which does not
-   compile on wasm32.
+6. **Select the required features** — the distributed browser package uses
+   `--no-default-features --features wasm` to omit Serde and optimized MSM.
+   Cargo excludes the native `cpu-time` dependency on wasm32.
 
 ## Cargo Aliases
 
@@ -104,18 +114,7 @@ This runs:
 cargo check --target wasm32-unknown-unknown --no-default-features --features wasm
 ```
 
-## CI
-
-The GitHub Actions workflow includes a `wasm32-unknown-unknown` compile
-check that verifies the library builds for WASM on every push and PR.
-See `.github/workflows/rust.yml` for details.
-
 ## Troubleshooting
-
-### `cpu-time` compile error on wasm32
-
-Ensure you are **not** enabling the `default` features when targeting wasm.
-Use `--no-default-features --features wasm` explicitly.
 
 ### `getrandom` error: "no suitable implementation"
 
