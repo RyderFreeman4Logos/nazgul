@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::scalar as curve;
 
 use curve25519_dalek::constants;
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -45,8 +46,8 @@ impl SAG {
         let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
         let n = ring.len() + 1;
         ring.insert(secret_index, k_point);
-        let a: Scalar = Scalar::random(rng);
-        let mut rs: Vec<Scalar> = (0..n).map(|_| Scalar::random(rng)).collect();
+        let a: Scalar = curve::random_scalar(rng);
+        let mut rs: Vec<Scalar> = (0..n).map(|_| curve::random_scalar(rng)).collect();
         let mut cs: Vec<Scalar> = (0..n).map(|_| Scalar::ZERO).collect();
         let mut group_and_message_hash = Hash::new();
         group_and_message_hash.update(b"nazgul-chal-v3");
@@ -60,7 +61,7 @@ impl SAG {
                 .compress()
                 .as_bytes(),
         );
-        cs[(secret_index + 1) % n] = Scalar::from_hash(hashes[(secret_index + 1) % n].clone());
+        cs[(secret_index + 1) % n] = curve::hash_to_scalar(hashes[(secret_index + 1) % n].clone());
         let mut i = (secret_index + 1) % n;
         loop {
             hashes[(i + 1) % n].update(
@@ -71,7 +72,7 @@ impl SAG {
                 .compress()
                 .as_bytes(),
             );
-            cs[(i + 1) % n] = Scalar::from_hash(hashes[(i + 1) % n].clone());
+            cs[(i + 1) % n] = curve::hash_to_scalar(hashes[(i + 1) % n].clone());
             if (secret_index >= 1 && i % n == (secret_index - 1) % n)
                 || (secret_index == 0 && i % n == n - 1)
             {
@@ -130,7 +131,7 @@ impl Verify for SAG {
                 .compress()
                 .as_bytes(),
             );
-            reconstructed_c = Scalar::from_hash(h);
+            reconstructed_c = curve::hash_to_scalar(h);
         }
 
         signature.challenge == reconstructed_c
@@ -152,12 +153,12 @@ mod test {
         #[test]
         fn sag() {
             let mut csprng = OsRng;
-            let k: Scalar = Scalar::random(&mut csprng);
+            let k: Scalar = curve::random_scalar(&mut csprng);
             let secret_index = 1;
             let n = 2;
             let ring: Vec<RistrettoPoint> =
                 (0..(n - 1)) // Prover is going to add our key into this mix
-                    .map(|_| RistrettoPoint::random(&mut csprng))
+                    .map(|_| curve::random_point(&mut csprng))
                     .collect();
             let message: Vec<u8> = b"This is the message".to_vec();
 

@@ -1,3 +1,4 @@
+use crate::scalar as curve;
 use alloc::vec::Vec;
 
 use crate::blsag::BLSAG;
@@ -15,11 +16,11 @@ use sha2::Sha512;
 #[test]
 fn test_sag_no_std() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let secret_index = 1;
     let n = 2;
     let ring: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -31,11 +32,11 @@ fn test_sag_no_std() {
 #[test]
 fn test_blsag_no_std() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * curve25519_dalek::constants::RISTRETTO_BASEPOINT_POINT;
     let n = 2;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -57,13 +58,9 @@ fn test_clsag_no_std() {
     let secret_index = 1;
     let nr = 2;
     let nc = 2;
-    let ks: Vec<Scalar> = (0..nc).map(|_| Scalar::random(&mut csprng)).collect();
+    let ks: Vec<Scalar> = (0..nc).map(|_| curve::random_scalar(&mut csprng)).collect();
     let ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1))
-        .map(|_| {
-            (0..nc)
-                .map(|_| RistrettoPoint::random(&mut csprng))
-                .collect()
-        })
+        .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -83,13 +80,9 @@ fn test_mlsag_no_std() {
     let secret_index = 1;
     let nr = 2;
     let nc = 2;
-    let ks: Vec<Scalar> = (0..nc).map(|_| Scalar::random(&mut csprng)).collect();
+    let ks: Vec<Scalar> = (0..nc).map(|_| curve::random_scalar(&mut csprng)).collect();
     let ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1))
-        .map(|_| {
-            (0..nc)
-                .map(|_| RistrettoPoint::random(&mut csprng))
-                .collect()
-        })
+        .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -106,8 +99,8 @@ fn test_mlsag_no_std() {
 #[test]
 fn test_scalar_roundtrip_no_std() {
     let mut csprng = OsRng;
-    let original_scalar = Scalar::random(&mut csprng);
-    let original_point = RistrettoPoint::random(&mut csprng);
+    let original_scalar = curve::random_scalar(&mut csprng);
+    let original_point = curve::random_point(&mut csprng);
 
     let scalar_bytes = original_scalar.to_bytes();
     let scalar_roundtrip = Scalar::from_bytes(&scalar_bytes).unwrap();
@@ -148,9 +141,7 @@ fn test_keypair_roundtrip_no_std() {
 #[test]
 fn test_ring_canonical_hash_no_std() {
     let mut csprng = OsRng;
-    let points: Vec<RistrettoPoint> = (0..4)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let points: Vec<RistrettoPoint> = (0..4).map(|_| curve::random_point(&mut csprng)).collect();
 
     let full_ring = Ring::new(points);
     let compressed_ring = Ring::from_compressed(full_ring.compressed_members().to_vec());

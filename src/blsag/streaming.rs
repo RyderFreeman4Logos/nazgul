@@ -28,6 +28,7 @@
 //! and verifies with the standard `BLSAG` verification path.
 
 use crate::ring::RingHash;
+use crate::scalar as curve;
 use curve25519_dalek::constants;
 use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use curve25519_dalek::scalar::Scalar;
@@ -410,7 +411,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
         let k = SecretScalar(secret_key);
 
         // Key image: I = k * Hp(P_pi)
-        let hp_signer = RistrettoPoint::from_hash(
+        let hp_signer = curve::hash_to_point(
             H::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(signer_pubkey.compress().as_bytes()),
@@ -418,7 +419,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
         let key_image = k.0 * hp_signer;
 
         // Generate nonce alpha.
-        let alpha = SecretScalar(Scalar::random(&mut self.rng));
+        let alpha = SecretScalar(curve::random_scalar(&mut self.rng));
 
         // Compute nonce commitments: alpha*G and alpha*Hp(P_pi).
         let alpha_g = alpha.0 * constants::RISTRETTO_BASEPOINT_POINT;
@@ -433,7 +434,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
         let mut h = message_hash.clone();
         h.update(alpha_g.compress().as_bytes());
         h.update(alpha_hp.compress().as_bytes());
-        let c_plus_1 = Scalar::from_hash(h);
+        let c_plus_1 = curve::hash_to_scalar(h);
 
         // If signer is the last member (pi == N-1), then c_0 = c_{pi+1}.
         let c_0 = if signer_index == ring_len - 1 {
@@ -546,7 +547,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
             })
         } else {
             // Non-signer member: generate random s_i, compute next challenge.
-            let s_i = Scalar::random(&mut self.rng);
+            let s_i = curve::random_scalar(&mut self.rng);
 
             // Compute the next challenge inline (same math as engine::hash_ring_member_components).
             // L = s_i * G + c_current * P_i
@@ -557,7 +558,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
             );
 
             // Hp(P_i) — hash-to-point for this member.
-            let hp_i = RistrettoPoint::from_hash(
+            let hp_i = curve::hash_to_point(
                 H::default()
                     .chain_update(b"nazgul-H_p-v3")
                     .chain_update(point.compress().as_bytes()),
@@ -569,7 +570,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default, R: CryptoRng + RngCore>
             let mut h = signing.message_hash.clone();
             h.update(l_point.compress().as_bytes());
             h.update(r_point.compress().as_bytes());
-            let next_challenge = Scalar::from_hash(h);
+            let next_challenge = curve::hash_to_scalar(h);
 
             signing.c_current = next_challenge;
             signing.sign_step += 1;
@@ -725,7 +726,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default> StreamingBlsagVerifier<H> {
             RistrettoPoint::vartime_double_scalar_mul_basepoint(&self.c_current, &point, &s_i);
 
         // Hp(P_i) = hash-to-point
-        let hp_i = RistrettoPoint::from_hash(
+        let hp_i = curve::hash_to_point(
             H::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(member.as_bytes()),
@@ -738,7 +739,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default> StreamingBlsagVerifier<H> {
         let mut h = self.message_hash.clone();
         h.update(l_point.compress().as_bytes());
         h.update(r_point.compress().as_bytes());
-        let next_challenge = Scalar::from_hash(h);
+        let next_challenge = curve::hash_to_scalar(h);
 
         self.c_current = next_challenge;
         self.members_verified += 1;
@@ -780,7 +781,7 @@ mod tests {
     /// Helper: generate a deterministic keypair from a seed byte.
     fn keypair_from_seed(seed: u8) -> (Scalar, RistrettoPoint) {
         let mut rng = ChaCha20Rng::from_seed([seed; 32]);
-        let sk = Scalar::random(&mut rng);
+        let sk = curve::random_scalar(&mut rng);
         let pk = sk * RISTRETTO_BASEPOINT_POINT;
         (sk, pk)
     }

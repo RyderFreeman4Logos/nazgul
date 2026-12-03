@@ -53,6 +53,21 @@ function getArrayU8FromWasm0(ptr, len) {
 function isLikeNone(x) {
     return x === undefined || x === null;
 }
+/**
+ * @returns {string}
+ */
+export function hello() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.hello();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
 
 let WASM_VECTOR_LEN = 0;
 
@@ -120,21 +135,6 @@ function passStringToWasm0(arg, malloc, realloc) {
     WASM_VECTOR_LEN = offset;
     return ptr;
 }
-/**
- * @returns {string}
- */
-export function hello() {
-    let deferred1_0;
-    let deferred1_1;
-    try {
-        const ret = wasm.hello();
-        deferred1_0 = ret[0];
-        deferred1_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-    }
-}
 
 const WasmKeyPairFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
@@ -160,26 +160,6 @@ export class WasmKeyPair {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmkeypair_free(ptr, 0);
-    }
-    /**
-     * @returns {WasmKeyPair}
-     */
-    static generate() {
-        const ret = wasm.wasmkeypair_generate();
-        return WasmKeyPair.__wrap(ret);
-    }
-    /**
-     * @param {Uint8Array} bytes
-     * @returns {WasmKeyPair}
-     */
-    static fromSecretBytes(bytes) {
-        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.wasmkeypair_fromSecretBytes(ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return WasmKeyPair.__wrap(ret[0]);
     }
     /**
      * @returns {Uint8Array}
@@ -215,6 +195,19 @@ export class WasmKeyPair {
         }
     }
     /**
+     * @param {Uint8Array} bytes
+     * @returns {WasmKeyPair}
+     */
+    static fromSecretBytes(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmkeypair_fromSecretBytes(ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WasmKeyPair.__wrap(ret[0]);
+    }
+    /**
      * @returns {string}
      */
     getPublicBase58() {
@@ -241,6 +234,13 @@ export class WasmKeyPair {
             throw takeFromExternrefTable0(ret[1]);
         }
         return WasmKeyPair.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WasmKeyPair}
+     */
+    static generate() {
+        const ret = wasm.wasmkeypair_generate();
+        return WasmKeyPair.__wrap(ret);
     }
 }
 if (Symbol.dispose) WasmKeyPair.prototype[Symbol.dispose] = WasmKeyPair.prototype.free;

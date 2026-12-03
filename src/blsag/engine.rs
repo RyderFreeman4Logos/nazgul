@@ -1,5 +1,6 @@
 //! Shared cryptographic helper functions used by both sign and verify paths.
 
+use crate::scalar as curve;
 #[cfg(any(not(feature = "optimized-msm"), test))]
 use curve25519_dalek::constants;
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -35,7 +36,7 @@ pub(super) fn hash_ring_member_components<H: Digest<OutputSize = U64> + Clone + 
     );
 
     let pk_hash = precomputed_pk_hash.unwrap_or_else(|| {
-        RistrettoPoint::from_hash(
+        curve::hash_to_point(
             H::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(public_key.compress().as_bytes()),
@@ -47,7 +48,7 @@ pub(super) fn hash_ring_member_components<H: Digest<OutputSize = U64> + Clone + 
             .compress()
             .as_bytes(),
     );
-    Scalar::from_hash(h)
+    curve::hash_to_scalar(h)
 }
 
 /// Optimized hash helper using specialized MSM routines.
@@ -74,7 +75,7 @@ pub(super) fn hash_ring_member_optimized<H: Digest<OutputSize = U64> + Clone + D
     );
 
     let pk_hash = precomputed_pk_hash.unwrap_or_else(|| {
-        RistrettoPoint::from_hash(
+        curve::hash_to_point(
             H::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(public_key.compress().as_bytes()),
@@ -91,7 +92,7 @@ pub(super) fn hash_ring_member_optimized<H: Digest<OutputSize = U64> + Clone + D
             .compress()
             .as_bytes(),
     );
-    Scalar::from_hash(h)
+    curve::hash_to_scalar(h)
 }
 
 ///// Compute the chunk size for progress callbacks: ~10% of total, minimum 1.

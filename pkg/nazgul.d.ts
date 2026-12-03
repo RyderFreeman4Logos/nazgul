@@ -5,13 +5,13 @@ export class WasmKeyPair {
   private constructor();
   free(): void;
   [Symbol.dispose](): void;
-  static generate(): WasmKeyPair;
-  static fromSecretBytes(bytes: Uint8Array): WasmKeyPair;
   toSecretBytes(): Uint8Array;
   getPublicBytes(): Uint8Array;
   toSecretBase58(): string;
+  static fromSecretBytes(bytes: Uint8Array): WasmKeyPair;
   getPublicBase58(): string;
   static fromSecretBase58(s: string): WasmKeyPair;
+  static generate(): WasmKeyPair;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -19,20 +19,20 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
   readonly __wbg_wasmkeypair_free: (a: number, b: number) => void;
-  readonly wasmkeypair_generate: () => number;
+  readonly hello: () => [number, number];
+  readonly wasmkeypair_fromSecretBase58: (a: number, b: number) => [number, number, number];
   readonly wasmkeypair_fromSecretBytes: (a: number, b: number) => [number, number, number];
-  readonly wasmkeypair_toSecretBytes: (a: number) => [number, number];
+  readonly wasmkeypair_generate: () => number;
+  readonly wasmkeypair_getPublicBase58: (a: number) => [number, number];
   readonly wasmkeypair_getPublicBytes: (a: number) => [number, number];
   readonly wasmkeypair_toSecretBase58: (a: number) => [number, number];
-  readonly wasmkeypair_getPublicBase58: (a: number) => [number, number];
-  readonly wasmkeypair_fromSecretBase58: (a: number, b: number) => [number, number, number];
-  readonly hello: () => [number, number];
+  readonly wasmkeypair_toSecretBytes: (a: number) => [number, number];
   readonly __wbindgen_exn_store: (a: number) => void;
   readonly __externref_table_alloc: () => number;
   readonly __wbindgen_export_2: WebAssembly.Table;
+  readonly __wbindgen_free: (a: number, b: number, c: number) => void;
   readonly __wbindgen_malloc: (a: number, b: number) => number;
   readonly __externref_table_dealloc: (a: number) => void;
-  readonly __wbindgen_free: (a: number, b: number, c: number) => void;
   readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_start: () => void;
 }

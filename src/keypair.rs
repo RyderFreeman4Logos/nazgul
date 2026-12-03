@@ -1,3 +1,4 @@
+use crate::scalar as curve;
 use crate::scalar::{compute_derivation_tweak, RistrettoPoint, Scalar, RISTRETTO_BASEPOINT_POINT};
 use crate::traits::{Derivable, LocalByteConvertible, PublicKeyComputable};
 use anyhow::Result as AResult;
@@ -55,7 +56,7 @@ impl KeyPair {
 
     /// Generates a new random `KeyPair`.
     pub fn generate<R: RngCore + CryptoRng>(rng: &mut R) -> Self {
-        let secret = Scalar::random(rng);
+        let secret = curve::random_scalar(rng);
         Self::new(secret)
     }
 
@@ -165,7 +166,7 @@ mod test {
     #[test]
     fn test_keypair_new() {
         let mut csprng = OsRng;
-        let secret = Scalar::random(&mut csprng);
+        let secret = curve::random_scalar(&mut csprng);
         let keypair = KeyPair::new(secret);
         assert_eq!(keypair.secret(), Some(&secret));
         assert_eq!(keypair.public(), &secret.compute_pubkey());
@@ -174,7 +175,7 @@ mod test {
     #[test]
     fn test_keypair_from_public_key_only() {
         let mut csprng = OsRng;
-        let secret = Scalar::random(&mut csprng);
+        let secret = curve::random_scalar(&mut csprng);
         let public = secret.compute_pubkey();
         let keypair = KeyPair::from_public_key_only(public);
         assert_eq!(keypair.secret(), None);
@@ -194,7 +195,7 @@ mod test {
     #[test]
     fn test_keypair_into_keys() {
         let mut csprng = OsRng;
-        let secret = Scalar::random(&mut csprng);
+        let secret = curve::random_scalar(&mut csprng);
         let keypair = KeyPair::new(secret);
         let (s, p) = keypair.into_keys();
         assert_eq!(s, Some(secret));
@@ -214,7 +215,7 @@ mod test {
     #[should_panic(expected = "Cannot convert public-only KeyPair to secret bytes")]
     fn test_keypair_public_only_to_bytes_panic() {
         let mut csprng = OsRng;
-        let secret = Scalar::random(&mut csprng);
+        let secret = curve::random_scalar(&mut csprng);
         let public = secret.compute_pubkey();
         let keypair = KeyPair::from_public_key_only(public);
         keypair.to_bytes();
@@ -281,7 +282,7 @@ mod test {
     #[test]
     fn test_public_only_derivation() {
         let mut csprng = OsRng;
-        let master_secret = Scalar::random(&mut csprng);
+        let master_secret = curve::random_scalar(&mut csprng);
         let master_public = master_secret.compute_pubkey();
 
         let master_keypair_full = KeyPair::new(master_secret);

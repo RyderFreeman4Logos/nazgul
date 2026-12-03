@@ -3,6 +3,7 @@ use curve25519_dalek::ristretto::RistrettoPoint;
 use curve25519_dalek::scalar::Scalar;
 use nazgul::blsag::BLSAG;
 use nazgul::ring::Ring;
+use nazgul::scalar as curve;
 use nazgul::traits::{SignRef, VerifyRef};
 use rand_core::OsRng;
 use sha2::Sha512;
@@ -13,12 +14,12 @@ const RING_SIZES: &[usize] = &[2, 8, 32, 128, 512, 2_000];
 /// Build a ring with `ring_size` members and return the signer's private key.
 fn setup_ring(ring_size: usize) -> (Scalar, Ring) {
     let mut csprng = OsRng;
-    let signer_private_key = Scalar::random(&mut csprng);
+    let signer_private_key = curve::random_scalar(&mut csprng);
     let signer_public_key =
         signer_private_key * curve25519_dalek::constants::RISTRETTO_BASEPOINT_POINT;
 
     let mut public_keys: Vec<RistrettoPoint> = (0..ring_size - 1)
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
 
     public_keys.push(signer_public_key);

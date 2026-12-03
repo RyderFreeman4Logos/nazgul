@@ -1,6 +1,7 @@
 //! Module for the `Ring` structure, ensuring sorted public keys for efficient signing.
 
 use crate::prelude::*;
+use crate::scalar as curve;
 use core::marker::PhantomData;
 use curve25519_dalek::ristretto::{CompressedRistretto, RistrettoPoint};
 use digest::{generic_array::typenum::U64, Digest};
@@ -187,7 +188,7 @@ impl<H: Digest<OutputSize = U64> + Clone + Default> PreparedRing<H> {
         let expected_points: Vec<RistrettoPoint> = members
             .iter()
             .map(|p| {
-                RistrettoPoint::from_hash(
+                curve::hash_to_point(
                     H::default()
                         .chain_update(b"nazgul-H_p-v3")
                         .chain_update(p.compress().to_bytes()),
@@ -381,13 +382,13 @@ impl Ring {
     /// # Example
     /// ```
     /// # use nazgul::ring::Ring;
-    /// # use curve25519_dalek::ristretto::RistrettoPoint;
+    /// # use nazgul::scalar as curve;
     /// # use rand_core::OsRng;
     /// # fn main() {
     /// # let mut csprng = OsRng;
     /// let points = vec![
-    ///     RistrettoPoint::random(&mut csprng),
-    ///     RistrettoPoint::random(&mut csprng)
+    ///     curve::random_point(&mut csprng),
+    ///     curve::random_point(&mut csprng)
     /// ];
     /// let ring = Ring::new(points);
     /// let hash = ring.canonical_hash();
@@ -421,7 +422,7 @@ impl Ring {
         let hashed_points = members
             .iter()
             .map(|p| {
-                RistrettoPoint::from_hash(
+                curve::hash_to_point(
                     H::default()
                         .chain_update(b"nazgul-H_p-v3")
                         .chain_update(p.compress().to_bytes()),
@@ -524,7 +525,7 @@ mod tests {
     fn sample_points() -> Vec<RistrettoPoint> {
         ["alpha", "beta", "gamma"]
             .iter()
-            .map(|label| RistrettoPoint::from_hash(Sha3_512::new().chain_update(label.as_bytes())))
+            .map(|label| curve::hash_to_point(Sha3_512::new().chain_update(label.as_bytes())))
             .collect()
     }
 
@@ -777,7 +778,7 @@ mod tests {
     #[test]
     fn single_member_ring_hash_consistency() {
         // Edge case: ring with exactly one member
-        let point = RistrettoPoint::from_hash(Sha3_512::new().chain_update(b"single"));
+        let point = curve::hash_to_point(Sha3_512::new().chain_update(b"single"));
         let compressed = vec![point.compress()];
 
         let full_ring = Ring::new(vec![point]);
@@ -796,7 +797,7 @@ mod tests {
         // Edge case: ring with 25 members
         let points: Vec<RistrettoPoint> = (0..25u64)
             .map(|i| {
-                RistrettoPoint::from_hash(
+                curve::hash_to_point(
                     Sha3_512::new().chain_update(format!("member-{}", i).as_bytes()),
                 )
             })

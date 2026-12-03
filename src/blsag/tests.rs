@@ -24,11 +24,11 @@ use sha3::Keccak512;
 #[test]
 fn blsag() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 2;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -53,7 +53,7 @@ fn blsag() {
     }
 
     let mut another_public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     another_public_keys.push(k_point);
     let another_ring = Ring::new(another_public_keys);
@@ -68,11 +68,11 @@ fn blsag() {
 #[test]
 fn blsag_debug() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 2;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -87,13 +87,13 @@ fn blsag_debug() {
 fn blsag_verify_rejects_mismatched_ring_len() {
     // Prepare basic materials
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 3usize;
 
     // Build the ring used for signing (includes signer)
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -104,7 +104,7 @@ fn blsag_verify_rejects_mismatched_ring_len() {
 
     // Construct a larger ring (one extra unrelated public key)
     let mut bigger_members = ring.members().to_vec();
-    bigger_members.push(RistrettoPoint::random(&mut csprng));
+    bigger_members.push(curve::random_point(&mut csprng));
     let bigger_ring = Ring::new(bigger_members);
 
     // Verification should not panic; expect false
@@ -115,19 +115,18 @@ fn blsag_verify_rejects_mismatched_ring_len() {
 #[test]
 fn blsag_sign_rejects_mismatched_precomputed_ring() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
     // ring_a: smaller ring used to generate precomputation
-    let mut public_keys_a: Vec<RistrettoPoint> = (0..2)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys_a: Vec<RistrettoPoint> =
+        (0..2).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys_a.push(k_point);
     let ring_a = Ring::new(public_keys_a);
 
     // ring_b: larger ring used for signing (different members = different canonical hash)
     let mut public_keys_b: Vec<RistrettoPoint> = ring_a.members().to_vec();
-    public_keys_b.push(RistrettoPoint::random(&mut csprng));
+    public_keys_b.push(curve::random_point(&mut csprng));
     let ring_b = Ring::new(public_keys_b);
 
     // Using precomputation from a different ring should return RingMismatch
@@ -148,12 +147,12 @@ fn blsag_optimized_msm_cross_validation() {
     use rand_core::SeedableRng;
 
     let mut rng = ChaCha20Rng::seed_from_u64(0xDEAD_BEEF);
-    let k: Scalar = Scalar::random(&mut rng);
+    let k: Scalar = curve::random_scalar(&mut rng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
     let n = 5;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut rng))
+        .map(|_| curve::random_point(&mut rng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -215,13 +214,12 @@ fn blsag_optimized_msm_cross_validation() {
 #[test]
 fn blsag_verify_rejects_mismatched_precomputed_len() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
     // ring_sign: used for signing
-    let mut public_keys_sign: Vec<RistrettoPoint> = (0..2)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys_sign: Vec<RistrettoPoint> =
+        (0..2).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys_sign.push(k_point);
     let ring_sign = Ring::new(public_keys_sign);
     let message = b"m".to_vec();
@@ -229,7 +227,7 @@ fn blsag_verify_rejects_mismatched_precomputed_len() {
 
     // ring_other: used to create mismatched-length precomputation
     let mut public_keys_other = ring_sign.members().to_vec();
-    public_keys_other.push(RistrettoPoint::random(&mut csprng));
+    public_keys_other.push(curve::random_point(&mut csprng));
     let ring_other = Ring::new(public_keys_other);
     let precomp_other = ring_other.precompute::<Sha512>();
 
@@ -241,11 +239,11 @@ fn blsag_verify_rejects_mismatched_precomputed_len() {
 #[test]
 fn blsag_precomputed_sign_verify_roundtrip() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 5;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -260,11 +258,11 @@ fn blsag_precomputed_sign_verify_roundtrip() {
 #[test]
 fn blsag_precomputed_with_ring_data() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 4;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -289,20 +287,18 @@ fn blsag_precomputed_with_ring_data() {
 #[test]
 fn blsag_precomputed_rejects_ring_mismatch() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
     // Ring A: used for precomputation
-    let mut public_keys_a: Vec<RistrettoPoint> = (0..3)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys_a: Vec<RistrettoPoint> =
+        (0..3).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys_a.push(k_point);
     let ring_a = Ring::new(public_keys_a);
 
     // Ring B: different ring used at sign time
-    let mut public_keys_b: Vec<RistrettoPoint> = (0..3)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys_b: Vec<RistrettoPoint> =
+        (0..3).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys_b.push(k_point);
     let ring_b = Ring::new(public_keys_b);
 
@@ -316,19 +312,15 @@ fn blsag_precomputed_rejects_ring_mismatch() {
 #[test]
 fn blsag_precomputed_linkability() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
     // Two different rings, same signer
-    let mut pks_1: Vec<RistrettoPoint> = (0..3)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut pks_1: Vec<RistrettoPoint> = (0..3).map(|_| curve::random_point(&mut csprng)).collect();
     pks_1.push(k_point);
     let ring_1 = Ring::new(pks_1);
 
-    let mut pks_2: Vec<RistrettoPoint> = (0..4)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut pks_2: Vec<RistrettoPoint> = (0..4).map(|_| curve::random_point(&mut csprng)).collect();
     pks_2.push(k_point);
     let ring_2 = Ring::new(pks_2);
 
@@ -347,11 +339,11 @@ fn blsag_progress_callback_fires_during_sign_and_verify() {
     use core::cell::Cell;
 
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
     let n = 20;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -411,12 +403,11 @@ fn blsag_progress_callback_fires_during_sign_and_verify() {
 #[test]
 fn blsag_sign_rejects_compressed_ring() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
-    let mut public_keys: Vec<RistrettoPoint> = (0..3)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys: Vec<RistrettoPoint> =
+        (0..3).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys.push(k_point);
 
     let compressed_keys: Vec<_> = public_keys.iter().map(|p| p.compress()).collect();
@@ -431,12 +422,11 @@ fn blsag_sign_rejects_compressed_ring() {
 #[test]
 fn blsag_verify_rejects_compressed_ring() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
-    let mut public_keys: Vec<RistrettoPoint> = (0..3)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys: Vec<RistrettoPoint> =
+        (0..3).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys.push(k_point);
 
     let ring = Ring::new(public_keys.clone());
@@ -454,12 +444,11 @@ fn blsag_verify_rejects_compressed_ring() {
 #[test]
 fn blsag_precompute_signing_rejects_compressed_ring() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
-    let mut public_keys: Vec<RistrettoPoint> = (0..2)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let mut public_keys: Vec<RistrettoPoint> =
+        (0..2).map(|_| curve::random_point(&mut csprng)).collect();
     public_keys.push(k_point);
 
     let compressed_keys: Vec<_> = public_keys.iter().map(|p| p.compress()).collect();
