@@ -1,12 +1,52 @@
 ## Unreleased — Dalek 5.1
 
-* Nazgul 5 uses the patched Dalek 5.1 scalar and Ristretto types. Callers that
-  directly pass Dalek types must use version 5.1 or import them from
-  `nazgul::scalar`. Nazgul's signing API still accepts `rand_core` 0.6 RNGs
-  and `digest` 0.10 hashes. Use `nazgul::scalar::{random_point, random_scalar}`
-  to sample these types with a 0.6 RNG.
-* Signature encodings, transcript hashes, and key images retain their existing
-  byte representations. The deterministic bLSAG test pins all three.
+Nazgul 5 re-exports Dalek 5.1's `Scalar`, `RistrettoPoint`,
+`CompressedRistretto`, and `RISTRETTO_BASEPOINT_POINT` from `nazgul::scalar`.
+Import them there or align your direct Dalek dependency to 5.1. Signature
+encodings, transcript hashes, and key images keep their byte representations.
+The deterministic bLSAG test pins all three.
+
+### Migrating direct calls on re-exported types
+
+Direct calls to Dalek's hash and RNG helpers now require their optional
+features. Nazgul's signing API still accepts `rand_core` 0.6 RNGs and `digest` 0.10
+hashes. Where you previously called `Scalar::random` or `RistrettoPoint::random`
+with a 0.6 RNG, call `nazgul::scalar::random_scalar` or `random_point` from the
+same module.
+
+For `Scalar::hash_from_bytes::<Sha512>(message)` and
+`RistrettoPoint::hash_from_bytes::<Sha512>(message)`, keep the same hash,
+domain separators, and message bytes. Finalize to 64 bytes and call the
+corresponding Dalek constructor. This example uses `sha2` 0.10.
+
+```rust
+use nazgul::scalar::{RistrettoPoint, Scalar};
+use sha2::{Digest, Sha512};
+
+let message = b"public sample";
+let wide: [u8; 64] = Sha512::digest(message).into();
+let scalar = Scalar::from_bytes_mod_order_wide(&wide);
+let point = RistrettoPoint::from_uniform_bytes(&wide);
+
+// For Scalar::from_hash(state) or RistrettoPoint::from_hash(state),
+// finalize the existing digest state once and use its output directly.
+let mut state = Sha512::new();
+state.update(b"public ");
+state.update(b"sample");
+let streamed: [u8; 64] = state.finalize().into();
+assert_eq!(scalar, Scalar::from_bytes_mod_order_wide(&streamed));
+assert_eq!(point, RistrettoPoint::from_uniform_bytes(&streamed));
+```
+
+Nazgul enables Dalek's `alloc` and `zeroize` features for `std` and `no_std`.
+Nazgul's `std` also enables `precomputed-tables`, `serde-derive` enables
+Dalek's `serde`, and `optimized-msm` enables `alloc`. Consumers using Dalek's
+own digest or RNG methods can opt into its `digest` or `rand_core` feature on a
+direct Dalek dependency. Dalek 5.1 uses `digest` 0.11 and `rand_core` 0.10 for
+those methods. [Dalek feature flags](https://docs.rs/curve25519-dalek/5.1.0/curve25519_dalek/#feature-flags),
+[scalar reduction](https://docs.rs/curve25519-dalek/5.1.0/curve25519_dalek/scalar/struct.Scalar.html#method.from_bytes_mod_order_wide),
+[uniform-byte point map](https://docs.rs/curve25519-dalek/5.1.0/curve25519_dalek/ristretto/struct.RistrettoPoint.html#method.from_uniform_bytes),
+[upstream changelog](https://docs.rs/crate/curve25519-dalek/5.1.0/source/CHANGELOG.md).
 
 ## Unreleased — Default canonical ring hash
 
