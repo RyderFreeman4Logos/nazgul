@@ -1,3 +1,13 @@
+## Unreleased — Dalek 5.1
+
+* Nazgul 5 uses the patched Dalek 5.1 scalar and Ristretto types. Callers that
+  directly pass Dalek types must use version 5.1 or import them from
+  `nazgul::scalar`. Nazgul's signing API still accepts `rand_core` 0.6 RNGs
+  and `digest` 0.10 hashes. Use `nazgul::scalar::{random_point, random_scalar}`
+  to sample these types with a 0.6 RNG.
+* Signature encodings, transcript hashes, and key images retain their existing
+  byte representations. The deterministic bLSAG test pins all three.
+
 ## Unreleased — Default canonical ring hash
 
 * **Breaking:** `Ring::canonical_hash()` now uses BLAKE3-32 over sorted compressed

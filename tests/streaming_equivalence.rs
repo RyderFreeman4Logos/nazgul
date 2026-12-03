@@ -17,6 +17,7 @@ use digest::Digest;
 use nazgul::blsag::streaming::{StepOutput, StreamingBlsagSigner};
 use nazgul::blsag::{ContextualBLSAG, BLSAG};
 use nazgul::ring::Ring;
+use nazgul::scalar as curve;
 use nazgul::traits::VerifyRef;
 use rand_chacha::ChaCha20Rng;
 use rand_core::SeedableRng;
@@ -29,7 +30,7 @@ use nazgul::blake3_compat::Blake3_512;
 /// Generate a deterministic keypair from a seed byte.
 fn keypair_from_seed(seed: u8) -> (Scalar, curve25519_dalek::ristretto::RistrettoPoint) {
     let mut rng = ChaCha20Rng::from_seed([seed; 32]);
-    let sk = Scalar::random(&mut rng);
+    let sk = curve::random_scalar(&mut rng);
     let pk = sk * RISTRETTO_BASEPOINT_POINT;
     (sk, pk)
 }

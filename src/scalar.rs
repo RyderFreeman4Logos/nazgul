@@ -17,6 +17,29 @@ pub use curve25519_dalek::{
     scalar::Scalar,
 };
 
+/// Samples a scalar by reducing 64 bytes from the caller's cryptographic RNG.
+pub fn random_scalar<R: rand_core::CryptoRngCore + ?Sized>(rng: &mut R) -> Scalar {
+    let mut bytes = zeroize::Zeroizing::new([0u8; 64]);
+    rng.fill_bytes(&mut *bytes);
+    Scalar::from_bytes_mod_order_wide(&bytes)
+}
+
+/// Samples a group element from 64 uniform bytes supplied by the caller's RNG.
+pub fn random_point<R: rand_core::CryptoRngCore + ?Sized>(rng: &mut R) -> RistrettoPoint {
+    let mut bytes = [0u8; 64];
+    rng.fill_bytes(&mut bytes);
+    RistrettoPoint::from_uniform_bytes(&bytes)
+}
+
+// Finalize through the public digest interface before entering Dalek's byte API.
+pub(crate) fn hash_to_point<H: Digest<OutputSize = U64>>(hash: H) -> RistrettoPoint {
+    RistrettoPoint::from_uniform_bytes(&hash.finalize().into())
+}
+
+pub(crate) fn hash_to_scalar<H: Digest<OutputSize = U64>>(hash: H) -> Scalar {
+    Scalar::from_bytes_mod_order_wide(&hash.finalize().into())
+}
+
 pub type PubRing = Vec<RistrettoPoint>;
 
 impl PublicKeyComputable for Scalar {
@@ -62,7 +85,7 @@ pub fn compute_derivation_tweak<H: Digest<OutputSize = U64> + Clone + Default>(
     let mut hasher = H::default();
     hasher.update(public_key.to_bytes());
     hasher.update(derivation_data);
-    Scalar::from_hash(hasher)
+    hash_to_scalar(hasher)
 }
 
 impl Derivable for RistrettoPoint {
@@ -123,7 +146,7 @@ mod test {
     #[test]
     fn test_ristretto_point_byte_conversion() {
         let mut csprng = OsRng;
-        let original_point = RistrettoPoint::random(&mut csprng);
+        let original_point = random_point(&mut csprng);
         let bytes = original_point.to_bytes();
         let recovered_point = RistrettoPoint::from_bytes(&bytes).unwrap();
         assert_eq!(original_point, recovered_point);
@@ -132,7 +155,7 @@ mod test {
     #[test]
     fn test_ristretto_point_base58_conversion() {
         let mut csprng = OsRng;
-        let original_point = RistrettoPoint::random(&mut csprng);
+        let original_point = random_point(&mut csprng);
         let base58_str = original_point.to_base58();
         let recovered_point = RistrettoPoint::from_base58(base58_str).unwrap();
         assert_eq!(original_point, recovered_point);
@@ -149,7 +172,7 @@ mod test {
     #[test]
     fn test_scalar_byte_conversion() {
         let mut csprng = OsRng;
-        let original_scalar = Scalar::random(&mut csprng);
+        let original_scalar = random_scalar(&mut csprng);
         let bytes = original_scalar.to_bytes();
         let recovered_scalar = Scalar::from_bytes(&bytes).unwrap();
         assert_eq!(original_scalar, recovered_scalar);
@@ -158,7 +181,7 @@ mod test {
     #[test]
     fn test_scalar_base58_conversion() {
         let mut csprng = OsRng;
-        let original_scalar = Scalar::random(&mut csprng);
+        let original_scalar = random_scalar(&mut csprng);
         let base58_str = original_scalar.to_base58();
         let recovered_scalar = Scalar::from_base58(base58_str).unwrap();
         assert_eq!(original_scalar, recovered_scalar);
@@ -183,7 +206,7 @@ mod test {
     #[test]
     fn test_pubkey_computation() {
         let mut csprng = OsRng;
-        let secret = Scalar::random(&mut csprng);
+        let secret = random_scalar(&mut csprng);
         let public = secret.compute_pubkey();
         assert_eq!(public, secret * RISTRETTO_BASEPOINT_POINT);
     }

@@ -8,6 +8,7 @@ use nazgul::keypair::KeyPair;
 use nazgul::mlsag::MLSAG;
 use nazgul::ring::{Ring, RingContext};
 use nazgul::sag::SAG;
+use nazgul::scalar as curve;
 use nazgul::traits::{Sign, SignRef, Verify, VerifyRef};
 
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -16,13 +17,41 @@ use rand_core::OsRng;
 use sha2::Sha512;
 
 #[test]
+fn dalek4_signature_serializations_are_stable() {
+    use rand_chacha::ChaCha20Rng;
+    use rand_core::SeedableRng;
+    use sha2::{Digest, Sha256};
+
+    let message = b"Nazgul Dalek migration";
+    let keys = vec![Scalar::from(1u64), Scalar::from(2u64)];
+    let point = |n: u64| Scalar::from(n) * curve::RISTRETTO_BASEPOINT_POINT;
+    let rows = vec![vec![point(3), point(4)], vec![point(5), point(6)]];
+    let ring = Ring::new(vec![point(1), point(3), point(5)]);
+    let sample = || ChaCha20Rng::from_seed([7; 32]);
+
+    let signatures = serde_json::json!({
+        "sag": SAG::sign_with_rng::<Sha512, _>(keys[0], vec![point(3), point(5)], 1, message, &mut sample()),
+        "blsag": BLSAG::sign_with_rng::<Sha512, _>(keys[0], &ring, None, message, &mut sample()).unwrap(),
+        "mlsag": MLSAG::sign_with_rng::<Sha512, _>(keys.clone(), rows.clone(), 1, message, &mut sample()),
+        "clsag": CLSAG::sign_with_rng::<Sha512, _>(keys, rows, 1, message, &mut sample()),
+    });
+
+    // Produced by Nazgul 307e764 with curve25519-dalek 4.1.3.
+    let digest = Sha256::digest(serde_json::to_vec(&signatures).unwrap());
+    assert_eq!(
+        format!("{digest:x}"),
+        "c844ae7ffc39d3f0d0c67c031630c370b49244e9801d5b09c8c5e6e8d631cb90"
+    );
+}
+
+#[test]
 fn test_sag_serde() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let secret_index = 1;
     let n = 2;
     let ring: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -42,11 +71,11 @@ fn test_sag_serde() {
 #[test]
 fn test_blsag_serde() {
     let mut csprng = OsRng;
-    let k: Scalar = Scalar::random(&mut csprng);
+    let k: Scalar = curve::random_scalar(&mut csprng);
     let k_point: RistrettoPoint = k * curve25519_dalek::constants::RISTRETTO_BASEPOINT_POINT;
     let n = 2;
     let mut public_keys: Vec<RistrettoPoint> = (0..(n - 1))
-        .map(|_| RistrettoPoint::random(&mut csprng))
+        .map(|_| curve::random_point(&mut csprng))
         .collect();
     public_keys.push(k_point);
     let ring = Ring::new(public_keys);
@@ -67,13 +96,9 @@ fn test_clsag_serde() {
     let secret_index = 1;
     let nr = 2;
     let nc = 2;
-    let ks: Vec<Scalar> = (0..nc).map(|_| Scalar::random(&mut csprng)).collect();
+    let ks: Vec<Scalar> = (0..nc).map(|_| curve::random_scalar(&mut csprng)).collect();
     let ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1))
-        .map(|_| {
-            (0..nc)
-                .map(|_| RistrettoPoint::random(&mut csprng))
-                .collect()
-        })
+        .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -92,13 +117,9 @@ fn test_mlsag_serde() {
     let secret_index = 1;
     let nr = 2;
     let nc = 2;
-    let ks: Vec<Scalar> = (0..nc).map(|_| Scalar::random(&mut csprng)).collect();
+    let ks: Vec<Scalar> = (0..nc).map(|_| curve::random_scalar(&mut csprng)).collect();
     let ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1))
-        .map(|_| {
-            (0..nc)
-                .map(|_| RistrettoPoint::random(&mut csprng))
-                .collect()
-        })
+        .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
         .collect();
     let message: Vec<u8> = b"This is the message".to_vec();
 
@@ -115,9 +136,8 @@ fn test_mlsag_serde() {
 fn test_ring_serde_compressed_roundtrip() {
     let mut csprng = OsRng;
     let n = 5;
-    let public_keys: Vec<RistrettoPoint> = (0..n)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let public_keys: Vec<RistrettoPoint> =
+        (0..n).map(|_| curve::random_point(&mut csprng)).collect();
 
     let ring = Ring::new(public_keys.clone());
     let original_hash = ring.canonical_hash();
@@ -163,9 +183,8 @@ fn test_ring_serde_compressed_roundtrip() {
 fn test_ring_serde_consensus_hash_determinism() {
     let mut csprng = OsRng;
     let n = 5;
-    let public_keys: Vec<RistrettoPoint> = (0..n)
-        .map(|_| RistrettoPoint::random(&mut csprng))
-        .collect();
+    let public_keys: Vec<RistrettoPoint> =
+        (0..n).map(|_| curve::random_point(&mut csprng)).collect();
 
     let ring = Ring::new(public_keys.clone());
     let original_hash = ring.canonical_hash();

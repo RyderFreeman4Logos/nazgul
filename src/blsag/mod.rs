@@ -74,6 +74,7 @@ pub use streaming::{
 #[cfg(not(feature = "smallvec-responses"))]
 use crate::prelude::*;
 use crate::ring::Ring;
+use crate::scalar as curve;
 use crate::traits::LinkRef;
 use curve25519_dalek::ristretto::RistrettoPoint;
 use curve25519_dalek::scalar::Scalar;
@@ -149,9 +150,9 @@ impl BLSAG {
     pub fn generate_fake_with_rng<R: CryptoRng + RngCore>(ring: &Ring, rng: &mut R) -> Self {
         let n = ring.len();
 
-        let challenge = Scalar::random(rng);
-        let responses: ResponseVec = (0..n).map(|_| Scalar::random(rng)).collect();
-        let key_image = RistrettoPoint::random(rng);
+        let challenge = curve::random_scalar(rng);
+        let responses: ResponseVec = (0..n).map(|_| curve::random_scalar(rng)).collect();
+        let key_image = curve::random_point(rng);
 
         BLSAG {
             challenge,

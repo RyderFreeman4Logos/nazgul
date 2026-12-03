@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::scalar as curve;
 use crate::traits::{KeyImageGen, Link, Sign, Verify};
 use curve25519_dalek::constants;
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -47,7 +48,7 @@ impl KeyImageGen<Vec<Scalar>, Vec<RistrettoPoint>> for CLSAG {
 
         // This is the base key
         // i.e. the first public key for which the prover has the private key
-        let base_key_hashed_to_point: RistrettoPoint = RistrettoPoint::from_hash(
+        let base_key_hashed_to_point: RistrettoPoint = curve::hash_to_point(
             Hash::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(k_points[0].compress().as_bytes()),
@@ -87,7 +88,7 @@ impl CLSAG {
 
         // This is the base key
         // i.e. the first public key for which the prover has the private key
-        let base_key_hashed_to_point: RistrettoPoint = RistrettoPoint::from_hash(
+        let base_key_hashed_to_point: RistrettoPoint = curve::hash_to_point(
             Hash::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(k_points[0].compress().as_bytes()),
@@ -97,9 +98,9 @@ impl CLSAG {
 
         ring.insert(secret_index, k_points.clone());
 
-        let a: Scalar = Scalar::random(rng);
+        let a: Scalar = curve::random_scalar(rng);
 
-        let mut rs: Vec<Scalar> = (0..nr).map(|_| Scalar::random(rng)).collect();
+        let mut rs: Vec<Scalar> = (0..nr).map(|_| curve::random_scalar(rng)).collect();
 
         let mut cs: Vec<Scalar> = (0..nr).map(|_| Scalar::ZERO).collect();
 
@@ -133,7 +134,7 @@ impl CLSAG {
         let aggregate_private_key: Scalar = (0..nc)
             .map(|j| {
                 let h: Hash = prefixed_hashes_with_key_images[j].clone();
-                Scalar::from_hash(h) * ks[j]
+                curve::hash_to_scalar(h) * ks[j]
             })
             .sum();
 
@@ -142,7 +143,7 @@ impl CLSAG {
                 (0..nc)
                     .map(|j| {
                         let h: Hash = prefixed_hashes_with_key_images[j].clone();
-                        Scalar::from_hash(h.clone()) * ring[i][j]
+                        curve::hash_to_scalar(h.clone()) * ring[i][j]
                     })
                     .sum()
             })
@@ -151,7 +152,7 @@ impl CLSAG {
         let aggregate_key_image: RistrettoPoint = (0..nc)
             .map(|j| {
                 let h: Hash = prefixed_hashes_with_key_images[j].clone();
-                Scalar::from_hash(h.clone()) * key_images[j]
+                curve::hash_to_scalar(h.clone()) * key_images[j]
             })
             .sum();
 
@@ -177,7 +178,8 @@ impl CLSAG {
         );
         hashes[(secret_index + 1) % nr]
             .update((a * base_key_hashed_to_point).compress().as_bytes());
-        cs[(secret_index + 1) % nr] = Scalar::from_hash(hashes[(secret_index + 1) % nr].clone());
+        cs[(secret_index + 1) % nr] =
+            curve::hash_to_scalar(hashes[(secret_index + 1) % nr].clone());
 
         let mut i = (secret_index + 1) % nr;
 
@@ -197,7 +199,7 @@ impl CLSAG {
                 RistrettoPoint::multiscalar_mul(
                     &[rs[i % nr], cs[i % nr]],
                     &[
-                        RistrettoPoint::from_hash(
+                        curve::hash_to_point(
                             Hash::default()
                                 .chain_update(b"nazgul-H_p-v3")
                                 .chain_update(ring[i % nr][0].compress().as_bytes()),
@@ -208,7 +210,7 @@ impl CLSAG {
                 .compress()
                 .as_bytes(),
             );
-            cs[(i + 1) % nr] = Scalar::from_hash(hashes[(i + 1) % nr].clone());
+            cs[(i + 1) % nr] = curve::hash_to_scalar(hashes[(i + 1) % nr].clone());
 
             if (secret_index >= 1 && i % nr == (secret_index - 1) % nr)
                 || (secret_index == 0 && i % nr == nr - 1)
@@ -289,7 +291,7 @@ impl Verify for CLSAG {
                 (0..nc)
                     .map(|j| {
                         let h: Hash = prefixed_hashes_with_key_images[j].clone();
-                        Scalar::from_hash(h.clone()) * signature.ring[i][j]
+                        curve::hash_to_scalar(h.clone()) * signature.ring[i][j]
                     })
                     .sum()
             })
@@ -298,7 +300,7 @@ impl Verify for CLSAG {
         let aggregate_key_image: RistrettoPoint = (0..nc)
             .map(|j| {
                 let h: Hash = prefixed_hashes_with_key_images[j].clone();
-                Scalar::from_hash(h.clone()) * signature.key_images[j]
+                curve::hash_to_scalar(h.clone()) * signature.key_images[j]
             })
             .sum();
         for (i, aggregate_public_key) in aggregate_public_keys.iter().enumerate().take(nr) {
@@ -324,7 +326,7 @@ impl Verify for CLSAG {
                 RistrettoPoint::multiscalar_mul(
                     &[signature.responses[i], reconstructed_c],
                     &[
-                        RistrettoPoint::from_hash(
+                        curve::hash_to_point(
                             Hash::new()
                                 .chain_update(b"nazgul-H_p-v3")
                                 .chain_update(signature.ring[i][0].compress().as_bytes()),
@@ -335,7 +337,7 @@ impl Verify for CLSAG {
                 .compress()
                 .as_bytes(),
             );
-            reconstructed_c = Scalar::from_hash(h);
+            reconstructed_c = curve::hash_to_scalar(h);
         }
 
         signature.challenge == reconstructed_c
@@ -373,16 +375,13 @@ mod test {
         let nr = 2;
         let nc = 2;
 
-        let ks: Vec<Scalar> = (0..nc).map(|_| Scalar::random(&mut csprng)).collect();
+        let ks: Vec<Scalar> = (0..nc).map(|_| curve::random_scalar(&mut csprng)).collect();
 
         // Simulate randomly chosen Public keys (Prover will insert her public keys here later)
-        let ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1)) // Prover is going to add her key into this mix
-            .map(|_| {
-                (0..nc)
-                    .map(|_| RistrettoPoint::random(&mut csprng))
-                    .collect()
-            })
-            .collect();
+        let ring: Vec<Vec<RistrettoPoint>> =
+            (0..(nr - 1)) // Prover is going to add her key into this mix
+                .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
+                .collect();
         let message: Vec<u8> = b"This is the message".to_vec();
 
         {
@@ -406,13 +405,10 @@ mod test {
             assert!(result);
         }
 
-        let another_ring: Vec<Vec<RistrettoPoint>> = (0..(nr - 1)) // Prover is going to add her key into this mix
-            .map(|_| {
-                (0..nc)
-                    .map(|_| RistrettoPoint::random(&mut csprng))
-                    .collect()
-            })
-            .collect();
+        let another_ring: Vec<Vec<RistrettoPoint>> =
+            (0..(nr - 1)) // Prover is going to add her key into this mix
+                .map(|_| (0..nc).map(|_| curve::random_point(&mut csprng)).collect())
+                .collect();
         let another_message: Vec<u8> = b"This is another message".to_vec();
         let signature_1 = CLSAG::sign::<Blake2b512, OsRng>(
             ks.clone(),

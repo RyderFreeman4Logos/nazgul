@@ -3,6 +3,7 @@ use super::precompute::SecretScalar;
 use super::{ResponseVec, SigningPrecomputation, BLSAG};
 use crate::prelude::*;
 use crate::ring::{PreparedRing, Ring};
+use crate::scalar as curve;
 use crate::traits::{KeyImageGen, SignRef};
 use curve25519_dalek::constants;
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -74,9 +75,9 @@ impl BLSAG {
             }
         }
 
-        let a = SecretScalar(Scalar::random(rng));
+        let a = SecretScalar(curve::random_scalar(rng));
 
-        let mut rs: ResponseVec = (0..n).map(|_| Scalar::random(rng)).collect();
+        let mut rs: ResponseVec = (0..n).map(|_| curve::random_scalar(rng)).collect();
 
         // Hash of message is shared by all challenges H_n(m, ....)
         let mut message_hash = H::default();
@@ -90,7 +91,7 @@ impl BLSAG {
                 .as_bytes(),
         );
         h.update(
-            (a.0 * RistrettoPoint::from_hash(
+            (a.0 * curve::hash_to_point(
                 H::default()
                     .chain_update(b"nazgul-H_p-v3")
                     .chain_update(k_point.compress().as_bytes()),
@@ -99,7 +100,7 @@ impl BLSAG {
             .as_bytes(),
         );
 
-        let c_plus_1 = Scalar::from_hash(h);
+        let c_plus_1 = curve::hash_to_scalar(h);
 
         let mut current_challenge = c_plus_1;
         let mut c_0 = if secret_index == n - 1 {
@@ -234,13 +235,13 @@ impl BLSAG {
 
         let key_image: RistrettoPoint = BLSAG::generate_key_image::<H>(k.0);
 
-        let alpha = Scalar::random(rng);
+        let alpha = curve::random_scalar(rng);
         let alpha_g = alpha * constants::RISTRETTO_BASEPOINT_POINT;
 
         let hp_signer = precomputed_data
             .map(|d| d.hashed_points()[secret_index])
             .unwrap_or_else(|| {
-                RistrettoPoint::from_hash(
+                curve::hash_to_point(
                     H::default()
                         .chain_update(b"nazgul-H_p-v3")
                         .chain_update(k_point.compress().as_bytes()),
@@ -248,7 +249,7 @@ impl BLSAG {
             });
         let alpha_hp = alpha * hp_signer;
 
-        let responses: ResponseVec = (0..n).map(|_| Scalar::random(rng)).collect();
+        let responses: ResponseVec = (0..n).map(|_| curve::random_scalar(rng)).collect();
 
         Ok(SigningPrecomputation {
             alpha: SecretScalar(alpha),
@@ -321,7 +322,7 @@ impl BLSAG {
         h.update(alpha_g.compress().as_bytes());
         h.update(alpha_hp.compress().as_bytes());
 
-        let c_plus_1 = Scalar::from_hash(h);
+        let c_plus_1 = curve::hash_to_scalar(h);
 
         let mut current_challenge = c_plus_1;
         let mut c_0 = if secret_index == n - 1 {
@@ -429,7 +430,7 @@ impl KeyImageGen<Scalar, RistrettoPoint> for BLSAG {
     ) -> RistrettoPoint {
         let k_point: RistrettoPoint = k * constants::RISTRETTO_BASEPOINT_POINT;
 
-        let key_image: RistrettoPoint = k * RistrettoPoint::from_hash(
+        let key_image: RistrettoPoint = k * curve::hash_to_point(
             H::default()
                 .chain_update(b"nazgul-H_p-v3")
                 .chain_update(k_point.compress().as_bytes()),

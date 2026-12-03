@@ -2,6 +2,7 @@ use nazgul::blsag::BLSAG;
 use nazgul::error::SignatureError;
 use nazgul::keypair::KeyPair;
 use nazgul::ring::Ring;
+use nazgul::scalar as curve;
 use nazgul::traits::{LinkRef, SignRef, VerifyRef};
 
 use curve25519_dalek::ristretto::RistrettoPoint;
@@ -18,7 +19,7 @@ use sha2::Sha512;
 // Generates a ring of random public keys.
 fn generate_ring<R: RngCore + CryptoRng>(csprng: &mut R, num_decoys: usize) -> Vec<RistrettoPoint> {
     (0..num_decoys)
-        .map(|_| RistrettoPoint::random(csprng))
+        .map(|_| curve::random_point(csprng))
         .collect()
 }
 
@@ -412,7 +413,7 @@ fn verify_fails_with_swapped_ring_member() {
 
     // Create a different ring: replace the first decoy with a random point
     let mut tampered_members = ring.members().to_vec();
-    let replacement = RistrettoPoint::random(&mut rng);
+    let replacement = curve::random_point(&mut rng);
     tampered_members[0] = replacement;
     let tampered_ring = Ring::new(tampered_members);
 
@@ -436,7 +437,7 @@ fn verify_fails_with_wrong_key_image() {
     .unwrap();
 
     // Tamper: use a random point as key image
-    let wrong_key_image = RistrettoPoint::random(&mut rng);
+    let wrong_key_image = curve::random_point(&mut rng);
 
     let tampered = BLSAG::from_parts(
         *signature.challenge(),
