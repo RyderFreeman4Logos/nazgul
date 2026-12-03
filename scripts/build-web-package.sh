@@ -17,26 +17,22 @@ export CARGO_ENCODED_RUSTFLAGS
 wasm-pack build --release --target web --no-pack --out-dir "$out_dir" \
     -- --locked --no-default-features --features wasm
 
-# The deployed initializer exposes the externref table under this public name.
-# Rename the export in WAT so its type, index, and every instruction stay intact.
+# wasm-bindgen 0.2.104 assigns cast imports in hash-map iteration order.
+# Symbolic function references let the assembler update every affected index.
 binary="$out_dir/nazgul_bg.wasm"
 wat=$(mktemp "$out_dir/.nazgul.XXXXXXXX.wat")
 trap 'rm -f -- "$wat"' EXIT
-wasm-tools print "$binary" | awk '
-    /^  \(export "__wbindgen_externrefs" \(table [0-9]+\)\)$/ {
-        sub(/__wbindgen_externrefs/, "__wbindgen_export_2")
-        renamed++
+wasm-tools print --name-unnamed "$binary" | awk '
+    /^  \(import "wbg" "__wbindgen_cast_/ {
+        print | "LC_ALL=C sort"
+        sorting = 1
+        next
+    }
+    sorting {
+        if (close("LC_ALL=C sort") != 0) exit 1
+        sorting = 0
     }
     { print }
-    END {
-        if (renamed != 1) {
-            print "expected one wasm-bindgen externref table export" > "/dev/stderr"
-            exit 1
-        }
-    }
 ' > "$wat"
-wasm-tools parse "$wat" -o "$binary"
-for file in nazgul.js nazgul.d.ts nazgul_bg.wasm.d.ts; do
-    grep -qw '__wbindgen_externrefs' "$out_dir/$file"
-    sed -i 's/\<__wbindgen_externrefs\>/__wbindgen_export_2/g' "$out_dir/$file"
-done
+# Discard the temporary symbolic names after assembly, preserving release metadata.
+wasm-tools parse "$wat" | wasm-tools strip --delete '^name$' -o "$binary"

@@ -9,10 +9,10 @@ feature selection, and size optimization.
 From the checkout root, compile-check the bindings with `just check-wasm`.
 To reproduce the checked-in browser package, install the
 `wasm32-unknown-unknown` target for Rust 1.100.1 and put wasm-pack 0.14.0
-and wasm-tools 1.264.0 on `PATH`. The locked wasm-bindgen 0.2.114 sorts
-generated imports. wasm-pack optimizes the module with wasm-opt 117. The package build
-preserves the published `InitOutput.__wbindgen_export_2` table name in the module, JavaScript, and
-TypeScript declarations.
+and wasm-tools 1.264.0 on `PATH`. The locked wasm-bindgen 0.2.104 preserves
+the published JavaScript initializer and WebAssembly interface. After wasm-opt
+117 optimizes the module, the build sorts the generated cast imports for
+reproducible output.
 
 ```bash
 scripts/build-web-package.sh target/web-package
@@ -27,6 +27,13 @@ The build script uses the locked release profile and remaps local source paths.
 When changing the browser package, update the four files together and run the
 Node.js 22+ smoke test against `pkg/nazgul.js`. In browsers, import that module
 and call its default initializer; it fetches the adjacent `nazgul_bg.wasm`.
+
+Either initializer caches its first result. After either one succeeds, the
+default initializer’s `__wbindgen_wasm_module` property holds the compiled
+`WebAssembly.Module`, including when the browser fetched the bytes. TypeScript callers can also compile
+the module explicitly with `WebAssembly.compile()` and pass it to either entry
+point. Raw hosts can resolve imports and exports by name. Numeric function
+names and table slots are assigned during compilation.
 
 ## Feature Selection
 
