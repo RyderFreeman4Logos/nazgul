@@ -3,7 +3,14 @@ import { readFile } from 'node:fs/promises';
 import init, { hello, WasmKeyPair } from '../pkg/nazgul.js';
 
 const bytes = await readFile(new URL('../pkg/nazgul_bg.wasm', import.meta.url));
-await init({ module_or_path: bytes });
+const module = new WebAssembly.Module(bytes);
+assert(WebAssembly.Module.exports(module).some(
+    ({ name, kind }) => name === '__wbindgen_export_2' && kind === 'table'
+));
+const output = await init({ module_or_path: module });
+assert(output.__wbindgen_export_2 instanceof WebAssembly.Table);
+const { initSync } = await import('../pkg/nazgul.js?sync');
+assert(initSync({ module }).__wbindgen_export_2 instanceof WebAssembly.Table);
 assert.equal(hello(), 'Hello from Nazgul!');
 
 // RFC 9496, Appendix A.1: the canonical generator is the public key of scalar 1.

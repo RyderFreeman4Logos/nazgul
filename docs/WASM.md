@@ -9,7 +9,9 @@ feature selection, and size optimization.
 From the checkout root, compile-check the bindings with `just check-wasm`.
 To reproduce the checked-in browser package, use Rust 1.100.1 with the
 `wasm32-unknown-unknown` target and wasm-pack 0.14.0. This build used
-wasm-bindgen 0.2.114 from `Cargo.lock` and wasm-opt 117.
+wasm-bindgen 0.2.104 from `Cargo.lock` and wasm-opt 117. The pinned generator
+preserves the published `InitOutput.__wbindgen_export_2` table in the runtime
+and its TypeScript declarations.
 
 ```bash
 scripts/build-web-package.sh target/web-package
@@ -17,6 +19,7 @@ for file in nazgul.js nazgul.d.ts nazgul_bg.wasm nazgul_bg.wasm.d.ts; do
     cmp "pkg/$file" "target/web-package/$file" || exit 1
 done
 node --experimental-default-type=module tests/wasm_package.mjs
+tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler tests/wasm_package_types.ts
 ```
 
 The build script uses the locked release profile and remaps local source paths.
