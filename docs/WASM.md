@@ -7,11 +7,12 @@ feature selection, and size optimization.
 ## Quick Start
 
 From the checkout root, compile-check the bindings with `just check-wasm`.
-To reproduce the checked-in browser package, use Rust 1.100.1 with the
-`wasm32-unknown-unknown` target and wasm-pack 0.14.0. This build used
-wasm-bindgen 0.2.104 from `Cargo.lock` and wasm-opt 117. The pinned generator
-preserves the published `InitOutput.__wbindgen_export_2` table in the runtime
-and its TypeScript declarations.
+To reproduce the checked-in browser package, install the
+`wasm32-unknown-unknown` target for Rust 1.100.1 and put wasm-pack 0.14.0
+and wasm-tools 1.264.0 on `PATH`. The locked wasm-bindgen 0.2.114 sorts
+generated imports. wasm-pack optimizes the module with wasm-opt 117. The package build
+preserves the published `InitOutput.__wbindgen_export_2` table name in the module, JavaScript, and
+TypeScript declarations.
 
 ```bash
 scripts/build-web-package.sh target/web-package
